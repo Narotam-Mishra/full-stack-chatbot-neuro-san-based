@@ -174,6 +174,3 @@ docker run --rm -p 8000:8000 --env-file .env YOUR_DOCKERHUB_USERNAME/full-stack-
 - **Login or push fails:** Re-check **`DOCKERHUB_USERNAME`** and **`DOCKERHUB_TOKEN`**; regenerate the token if needed.
 - **Docker build fails in CI (compile errors):** Add build dependencies to the **`Dockerfile`** as noted in its comments (for example `gcc` on the `pip install` line).
 
-## License
-
-Apache-2.0 (aligned with Neuro-SAN ecosystem). FAQ text in `data/faq.json` is sample content for demonstration only.
