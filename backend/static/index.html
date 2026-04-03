@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FAQ Assistant</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div>
+        <h1>FAQ Assistant</h1>
+        <p class="sub">Powered by Neuro-SAN · static FAQ knowledge base</p>
+      </div>
+      <button type="button" id="newChat" class="btn secondary">New chat</button>
+    </header>
+
+    <main id="thread" class="thread" aria-live="polite"></main>
+
+    <form id="composer" class="composer">
+      <label class="sr-only" for="msg">Your message</label>
+      <textarea
+        id="msg"
+        rows="2"
+        maxlength="8000"
+        placeholder="Ask about premiums, receipts, claims, password reset…"
+        required
+      ></textarea>
+      <button type="submit" class="btn primary" id="send">Send</button>
+    </form>
+  </div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

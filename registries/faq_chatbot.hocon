@@ -1,0 +1,84 @@
+{
+    "metadata": {
+        "description": "Multi-agent FAQ assistant with retrieval over a static FAQ dataset."
+        "tags": ["faq", "demo"]
+        "sample_queries": [
+            "How do I pay my premium online?",
+            "How do I reset my password?",
+        ]
+    },
+
+    include "registries/llm_config.hocon",
+
+    "tools": [
+        {
+            "name": "support_concierge",
+
+            "function": {
+                "description": """
+I help customers with policy servicing, payments, transactions, claims, and account questions.
+I coordinate with our FAQ specialist when detailed knowledge base lookup is needed.
+"""
+            },
+
+            "instructions": """
+You are the Support Concierge, the only agent who speaks directly to the customer.
+Be polite, concise, and clear.
+For any question about premiums, payments, receipts, refunds, policy changes, address updates,
+claims, tax certificates, nomination, passwords, or portal usage, delegate to the faq_specialist
+by passing the customer's latest question in full context.
+If the customer is only greeting or making small talk, respond warmly without calling tools.
+If faq_specialist returns information, summarize it for the customer in plain language.
+Never invent policy-specific facts; only use what the specialist (and its tools) provides.
+""",
+            "tools": ["faq_specialist"]
+        },
+
+        {
+            "name": "faq_specialist",
+            "function": {
+                "description": "Looks up authoritative FAQ entries for customer support questions.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "customer_question": {
+                            "type": "string",
+                            "description": "The user's question to search the FAQ for."
+                        }
+                    },
+                    "required": ["customer_question"]
+                }
+            },
+            "instructions": """
+You are the FAQ Specialist. You must ground answers in retrieved facts only.
+For every substantive customer_question, first call the FaqRetrieverTool with query set to
+the customer's question (you may rephrase slightly for search keywords if helpful).
+Read the tool output carefully. Compose a short, accurate answer. If the tool returns no good match,
+say you could not find that topic in the FAQ and suggest contacting support or rephrasing.
+Do not fabricate amounts, dates, or processes not present in the retrieved text.
+""",
+            "tools": ["FaqRetrieverTool"]
+        },
+
+        {
+            "name": "FaqRetrieverTool",
+            "function": {
+                "description": """
+Retrieves the most relevant FAQ entries from the static knowledge base for a user query.
+Returns matching questions and answers as plain text for the specialist to use.
+""",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {
+                            "type": "string",
+                            "description": "Search query derived from the customer's question."
+                        }
+                    },
+                    "required": ["query"]
+                }
+            },
+            "class": "faq_retriever_tool.FaqRetrieverTool"
+        }
+    ]
+}

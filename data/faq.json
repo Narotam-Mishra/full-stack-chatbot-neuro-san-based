@@ -1,0 +1,62 @@
+[
+  {
+    "id": "pay-01",
+    "category": "Premium payment",
+    "question": "How can I pay my policy premium online?",
+    "answer": "Log in to the customer portal, open Payments, and choose net banking, UPI, or debit/credit card. You can also set up auto-debit or standing instructions if your policy supports it."
+  },
+  {
+    "id": "pay-02",
+    "category": "Premium payment",
+    "question": "What happens if I miss a premium due date?",
+    "answer": "There is usually a grace period defined in your policy document. If premium remains unpaid after the grace period, the policy may lapse. Contact support or use the reinstatement process described in your policy terms."
+  },
+  {
+    "id": "txn-01",
+    "category": "Financial transactions",
+    "question": "How do I download my premium payment receipt?",
+    "answer": "After a successful payment, open Transaction History or Payments in your account and select the transaction. Use the Download receipt option to save a PDF for your records."
+  },
+  {
+    "id": "txn-02",
+    "category": "Financial transactions",
+    "question": "How long do refunds take for a cancelled payment?",
+    "answer": "Refunds are typically processed to the original payment method within 5–10 business days, depending on your bank or card issuer. You will receive a confirmation once the refund is initiated."
+  },
+  {
+    "id": "pol-01",
+    "category": "Policy servicing",
+    "question": "How do I update my bank account for payouts?",
+    "answer": "Use Policy Servicing or Update Contact & Bank Details in the customer portal. You may need to upload a cancelled cheque or bank proof. Changes are applied after verification."
+  },
+  {
+    "id": "pol-02",
+    "category": "Policy servicing",
+    "question": "Can I change my communication address online?",
+    "answer": "Yes. Go to Profile or Policy Servicing, edit your address, and submit supporting identity or address proof if prompted. You will receive confirmation after the update is approved."
+  },
+  {
+    "id": "claim-01",
+    "category": "Claims",
+    "question": "Where do I submit a claim intimation?",
+    "answer": "Use the Claims section of the portal or mobile app to register a new claim. Keep your policy number, incident details, and any hospital or police documents ready for upload."
+  },
+  {
+    "id": "sec-01",
+    "category": "Security",
+    "question": "I forgot my portal password. How do I reset it?",
+    "answer": "On the login page, choose Forgot password, verify your registered mobile or email with the OTP, and set a new password. For repeated issues, contact the helpline."
+  },
+  {
+    "id": "tax-01",
+    "category": "Tax",
+    "question": "How do I get my annual tax certificate?",
+    "answer": "Tax certificates are usually available under Documents or Tax certificates after the financial year end. Download the PDF from there for income tax filing."
+  },
+  {
+    "id": "nom-01",
+    "category": "Nomination",
+    "question": "How do I update my nominee details?",
+    "answer": "Open Nomination or Policy Servicing, add or change nominee information as per the form, and submit. Some changes may require nominee identity details for compliance."
+  }
+]
