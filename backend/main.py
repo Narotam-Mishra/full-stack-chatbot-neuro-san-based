@@ -1,5 +1,10 @@
 """
 FastAPI backend: POST /chat -> Neuro-SAN direct session (multi-turn per conversation_id).
+
+Neuro-SAN integration pattern:
+  - DirectAgentSessionFactory + use_direct=True (in-process, no separate agent server).
+  - One DirectAgentSession per conversation_id, reused across HTTP requests.
+  - Each turn: streaming_chat({"user_message": {"text": ...}}) until a message with done=True.
 """
 
 from __future__ import annotations
@@ -21,7 +26,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from pydantic import Field
+
+# Registered in registries/manifest.hocon -> faq_chatbot.hocon
+AGENT_NAME = "faq_chatbot"
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -44,8 +53,6 @@ def _patch_neuro_san_manifest_env_split() -> None:
     If the full env value is a single existing file, keep it as one path.
     """
     from neuro_san.internals.graph.persistence import registry_manifest_restorer as rmr
-
-    _orig_init = rmr.RegistryManifestRestorer.__init__
 
     def _init(self, manifest_files=None, agent_mapper=None):  # noqa: ANN001
         from neuro_san import REGISTRIES_DIR
@@ -98,10 +105,14 @@ def _get_factory():
 
 def _chat_turn(conversation_id: str, user_text: str) -> str:
     """
-    One user turn: create/reuse session and consume streaming_chat under a single lock
-    (avoids deadlock and keeps Neuro-SAN access serialized for this demo).
+    Run one Neuro-SAN user turn: reuse the DirectAgentSession for this conversation_id,
+    send a user_message payload, drain streaming_chat until done.
+
+    The global lock serializes Neuro-SAN calls for this demo (avoids deadlocks when
+    multiple HTTP clients hit the server concurrently).
     """
-    payload = {
+    # Shape expected by Neuro-SAN direct sessions (text-only user turn).
+    payload: Dict[str, Any] = {
         "user_message": {
             "text": user_text,
         }
@@ -111,9 +122,9 @@ def _chat_turn(conversation_id: str, user_text: str) -> str:
         if conversation_id not in _sessions:
             factory = _get_factory()
             _sessions[conversation_id] = factory.create_session(
-                agent_name="faq_chatbot",
+                agent_name=AGENT_NAME,
                 use_direct=True,
-                metadata={},
+                metadata={"conversation_id": conversation_id},
             )
         session = _sessions[conversation_id]
         stream = session.streaming_chat(payload)
@@ -134,20 +145,66 @@ def _chat_turn(conversation_id: str, user_text: str) -> str:
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1, max_length=8000)
+    """Client chat turn. Omit conversation_id to start a new Neuro-SAN session (server assigns UUID)."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"message": "How do I download my premium receipt?"},
+                {
+                    "message": "What about last year?",
+                    "conversation_id": "550e8400-e29b-41d4-a716-446655440000",
+                },
+            ]
+        }
+    )
+
+    message: str = Field(..., min_length=1, max_length=8000, description="User message for this turn.")
     conversation_id: Optional[str] = Field(
         default=None,
-        description="Omit to start a new conversation; reuse for multi-turn.",
+        description="Omit to start a new conversation; reuse the value from the previous response for multi-turn.",
     )
 
 
 class ChatResponse(BaseModel):
-    reply: str
-    conversation_id: str
-    error: Optional[str] = None
+    """Always JSON: use error field for agent failures; HTTP 4xx only for client/validation errors."""
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "reply": "You can download receipts from the portal under Billing…",
+                    "conversation_id": "550e8400-e29b-41d4-a716-446655440000",
+                    "error": None,
+                }
+            ]
+        }
+    )
+
+    reply: str = Field("", description="Assistant text; empty when error is set.")
+    conversation_id: str = Field(..., description="Pass back on the next request for the same chat thread.")
+    error: Optional[str] = Field(None, description="Set when the agent run failed; reply may be empty.")
 
 
-app = FastAPI(title="FAQ Chatbot", version="1.0.0")
+class HealthResponse(BaseModel):
+    status: str
+    manifest_exists: bool
+    tool_path_exists: bool
+    faq_exists: bool
+
+
+app = FastAPI(
+    title="FAQ Chatbot API",
+    version="1.0.0",
+    description=(
+        "REST API for the FAQ assistant: **POST /chat** drives a Neuro-SAN direct multi-agent session; "
+        "**GET /health** checks local registry and data files. OpenAPI /docs for interactive try-out."
+    ),
+    openapi_tags=[
+        {"name": "chat", "description": "Neuro-SAN-backed conversation turns."},
+        {"name": "meta", "description": "Service health and static UI."},
+    ],
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -158,20 +215,20 @@ app.add_middleware(
 )
 
 
-@app.get("/health")
-def health() -> dict:
+@app.get("/health", response_model=HealthResponse, tags=["meta"])
+def health() -> HealthResponse:
     manifest = Path(os.environ["AGENT_MANIFEST_FILE"])
     tools = Path(os.environ["AGENT_TOOL_PATH"])
     faq = ROOT_DIR / "data" / "faq.json"
-    return {
-        "status": "ok",
-        "manifest_exists": manifest.is_file(),
-        "tool_path_exists": tools.is_dir(),
-        "faq_exists": faq.is_file(),
-    }
+    return HealthResponse(
+        status="ok",
+        manifest_exists=manifest.is_file(),
+        tool_path_exists=tools.is_dir(),
+        faq_exists=faq.is_file(),
+    )
 
 
-@app.post("/chat", response_model=ChatResponse)
+@app.post("/chat", response_model=ChatResponse, tags=["chat"])
 async def chat(body: ChatRequest) -> ChatResponse:
     cid = body.conversation_id or str(uuid.uuid4())
     text = body.message.strip()
@@ -200,7 +257,7 @@ if STATIC_DIR.is_dir():
     )
 
 
-@app.get("/")
+@app.get("/", tags=["meta"])
 async def index() -> FileResponse:
     index_path = STATIC_DIR / "index.html"
     if not index_path.is_file():

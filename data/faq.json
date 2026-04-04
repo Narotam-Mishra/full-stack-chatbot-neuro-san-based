@@ -58,5 +58,17 @@
     "category": "Nomination",
     "question": "How do I update my nominee details?",
     "answer": "Open Nomination or Policy Servicing, add or change nominee information as per the form, and submit. Some changes may require nominee identity details for compliance."
+  },
+  {
+    "id": "bank-01",
+    "category": "Banking",
+    "question": "How do I change my bank account?",
+    "answer": "You can change your registered bank account by submitting a request..."
+  },
+  {
+    "id": "bank-02",
+    "category": "Banking",
+    "question": "Is there any charge?",
+    "answer": "No, there is no charge for updating your registered bank account."
   }
 ]

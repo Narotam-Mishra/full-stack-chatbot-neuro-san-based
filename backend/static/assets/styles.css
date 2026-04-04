@@ -85,6 +85,11 @@ body {
   border: 1px solid var(--border);
 }
 
+.bubble.typing {
+  font-style: italic;
+  color: var(--muted);
+}
+
 .bubble.error {
   border-color: var(--error);
   color: var(--error);

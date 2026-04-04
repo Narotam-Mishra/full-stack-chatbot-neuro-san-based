@@ -5,7 +5,10 @@
   const sendBtn = document.getElementById("send");
   const newChatBtn = document.getElementById("newChat");
 
+  /** @type {string|null} Server-issued Neuro-SAN thread id; omit on first message. */
   let conversationId = null;
+
+  const CHAT_TIMEOUT_MS = 120000;
 
   function appendBubble(role, text, isError) {
     const div = document.createElement("div");
@@ -17,38 +20,116 @@
     div.appendChild(document.createTextNode(text));
     thread.appendChild(div);
     thread.scrollTop = thread.scrollHeight;
+    return div;
+  }
+
+  /** FastAPI 422: detail can be string or array of {loc, msg, type}. */
+  function formatErrorDetail(detail) {
+    if (detail == null) return "Request failed";
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail)) {
+      return detail
+        .map(function (e) {
+          if (e && typeof e.msg === "string") return e.msg;
+          return JSON.stringify(e);
+        })
+        .join("; ");
+    }
+    return String(detail);
+  }
+
+  function setLoading(loading) {
+    sendBtn.disabled = loading;
+    input.disabled = loading;
+    newChatBtn.disabled = loading;
+    form.setAttribute("aria-busy", loading ? "true" : "false");
+    sendBtn.textContent = loading ? "Sending…" : "Send";
   }
 
   async function sendMessage(text) {
-    sendBtn.disabled = true;
+    setLoading(true);
+    let typingBubble = null;
     try {
+      typingBubble = appendBubble("bot", "Thinking…", false);
+      typingBubble.classList.add("typing");
+
       const body = { message: text };
       if (conversationId) body.conversation_id = conversationId;
 
+      const controller = new AbortController();
+      const timer = setTimeout(function () {
+        controller.abort();
+      }, CHAT_TIMEOUT_MS);
+
       const res = await fetch("/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify(body),
+        signal: controller.signal,
       });
+      clearTimeout(timer);
 
-      const data = await res.json().catch(() => ({}));
+      if (typingBubble && typingBubble.parentNode) {
+        typingBubble.parentNode.removeChild(typingBubble);
+      }
+      typingBubble = null;
+
+      let data = {};
+      const ct = res.headers.get("content-type") || "";
+      if (ct.includes("application/json")) {
+        data = await res.json().catch(function () {
+          return {};
+        });
+      }
 
       if (!res.ok) {
-        appendBubble("bot", data.detail || res.statusText || "Request failed", true);
+        appendBubble("bot", formatErrorDetail(data.detail) || res.statusText || "Request failed", true);
         return;
       }
 
-      conversationId = data.conversation_id || conversationId;
+      if (typeof data.conversation_id === "string" && data.conversation_id) {
+        conversationId = data.conversation_id;
+      }
 
       if (data.error) {
-        appendBubble("bot", data.error, true);
+        appendBubble("bot", String(data.error), true);
         return;
       }
-      appendBubble("bot", data.reply || "(empty reply)", false);
+
+      const reply = data.reply;
+      if (typeof reply !== "string" || !reply.trim()) {
+        appendBubble("bot", "No reply from the assistant (unexpected response shape).", true);
+        return;
+      }
+      appendBubble("bot", reply, false);
     } catch (e) {
-      appendBubble("bot", String(e.message || e), true);
+      if (typingBubble && typingBubble.parentNode) {
+        typingBubble.parentNode.removeChild(typingBubble);
+      }
+      if (e && e.name === "AbortError") {
+        appendBubble(
+          "bot",
+          "The request took too long (" + CHAT_TIMEOUT_MS / 1000 + "s). Try again or shorten your question.",
+          true
+        );
+        return;
+      }
+      var msg = (e && e.message) || String(e);
+      if (
+        msg === "Failed to fetch" ||
+        msg.indexOf("NetworkError") !== -1 ||
+        msg.indexOf("Load failed") !== -1
+      ) {
+        appendBubble(
+          "bot",
+          "Network error: could not reach the server. Is the API running?",
+          true
+        );
+      } else {
+        appendBubble("bot", msg, true);
+      }
     } finally {
-      sendBtn.disabled = false;
+      setLoading(false);
     }
   }
 
