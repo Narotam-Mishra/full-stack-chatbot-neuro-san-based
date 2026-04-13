@@ -43,8 +43,7 @@ os.environ["PYTHONPATH"] = str(ROOT_DIR)
 os.environ["AGENT_MANIFEST_FILE"] = str(ROOT_DIR / "registries" / "manifest.hocon")
 os.environ["AGENT_TOOL_PATH"] = str(ROOT_DIR / "coded_tools")
 
-load_dotenv(ROOT_DIR / ".env")
-
+load_dotenv(ROOT_DIR / ".env", override=True)
 
 def _patch_neuro_san_manifest_env_split() -> None:
     """

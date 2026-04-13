@@ -78,7 +78,7 @@ Returns matching questions and answers as plain text for the specialist to use.
                     "required": ["query"]
                 }
             },
-            "class": "faq_retriever_tool.FaqRetrieverTool"
+            "class": "coded_tools.faq_retriever_tool.FaqRetrieverTool"
         }
     ]
 }
